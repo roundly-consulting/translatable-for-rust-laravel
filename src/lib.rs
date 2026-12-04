@@ -1,39 +1,72 @@
-//! Package Template for Laravel Rust.
+//! Translatable for Laravel Rust: locale-map attributes stored as one JSON object per column
+//! (`{"en": "Investing", "sk": "Investovanie"}`), the same rows the PHP twin
+//! `translatable-for-laravel` reads and writes.
 //!
-//! The public API comes in three layers that run the same code:
+//! - [`Translations`] is the column type: an ordered locale map that reads legacy values the way
+//!   PHP does and writes PHP's exact JSON.
+//! - A fallback chain ([`FallbackMode`]): the requested locale, then the fallback locale, then the
+//!   first available value, so content never renders blank.
+//! - Locale-key validation, strict supported locales, translation status (missing locales,
+//!   completeness, a status badge), per-locale query conditions and search, the
+//!   [`FilledTranslations`] validation rule and the [`TranslationsChanged`] event.
+//! - Per-locale slugs through `sluggable-for-rust-laravel`: a [`Translations`] column is a slug
+//!   or source column, and sluggable uses this crate's locales.
 //!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
-//! - [`actions`]: the use cases themselves.
-//!
-//! Register [`PackageTemplateServiceProvider`] in your application:
+//! The API comes in layers that run the same code: the [`translatable()`] helper
+//! ([`TranslatableApi`] from the container), [`TranslatableManager`] for dependency injection, and
+//! the [`HasTranslations`] host trait on your models.
 //!
 //! ```ignore
 //! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
+//!     providers.add(sluggable_for_rust_laravel::SluggableServiceProvider);
+//!     providers.add(translatable_for_rust_laravel::TranslatableServiceProvider);
 //! });
 //! ```
 
 use laravel::container::Inject;
 
-pub mod actions;
+mod column;
 mod config;
 mod contract;
-mod fake;
+pub mod data;
+mod enums;
+mod error;
+mod events;
+#[doc(hidden)]
+pub mod guard;
+mod locales;
 mod manager;
+mod php;
 mod provider;
+mod resolver;
+mod rules;
+mod status;
+mod traits;
+mod translations;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
+pub use column::{IntoTranslatableColumn, TranslatableColumn};
+pub use config::{FallbackLocale, TranslatableConfig};
+pub use contract::{Resolve, TranslatableApi};
+pub use enums::FallbackMode;
+pub use error::TranslatableError;
+pub use events::{TranslationsChanged, observe};
+pub use locales::{ConfigSupportedLocales, SupportedLocales, TranslatableSlugLocales};
+pub use manager::TranslatableManager;
+pub use provider::TranslatableServiceProvider;
+pub use rules::FilledTranslations;
+pub use status::TranslationStatus;
+pub use traits::HasTranslations;
+pub use translations::{Translations, serialize_resolved, serialize_resolved_option};
 
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
+/// The translation namespace: `translatable::validation.filled`.
+pub const NAMESPACE: &str = "translatable";
 
-/// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
+/// The package's API, as registered in the container: the manager, or a host's own
+/// [`TranslatableApi`].
+///
+/// # Errors
+///
+/// A framework error when the provider isn't registered.
+pub async fn translatable() -> laravel::Result<Inject<dyn TranslatableApi>> {
+    laravel::resolve::<dyn TranslatableApi>().await
 }
