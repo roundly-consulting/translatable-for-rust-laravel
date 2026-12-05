@@ -31,11 +31,14 @@ format.
 Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
-cargo add translatable-for-rust-laravel --features postgres   # or sqlite / mysql
+cargo add translatable-for-rust-laravel
+cargo add sluggable-for-rust-laravel   # its provider runs first
 ```
 
-Register `SluggableServiceProvider`, then `TranslatableServiceProvider`, and back each
-translatable column with `table.json(..)`.
+Your app's own `laravel-rust` driver feature (`database-sqlite`, `database-postgres` or
+`database-mysql`) completes the build: the crate's `sqlite` / `postgres` / `mysql` features are for
+standalone builds, tests and docs.rs only. Register `SluggableServiceProvider`, then
+`TranslatableServiceProvider`, and back each translatable column with `table.json(..)`.
 
 ## Usage
 

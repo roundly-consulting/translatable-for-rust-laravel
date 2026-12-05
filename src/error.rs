@@ -37,7 +37,7 @@ pub enum TranslatableError {
     },
 
     /// Untrusted input that should be a locale map is something else (a string, a number).
-    #[error("A locale map must be a JSON object; got [{kind}].")]
+    #[error("A locale map must be a JSON object or list; got [{kind}].")]
     #[status(422)]
     NotALocaleMap {
         /// PHP's name of the value's type.

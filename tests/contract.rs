@@ -266,3 +266,18 @@ async fn status_excludes_and_completeness_follow_the_model(app: Application) -> 
     assert!((topic.translation_completeness().await? - 0.25).abs() < 1e-12);
     Ok(())
 }
+
+#[test]
+fn a_value_that_is_neither_an_object_nor_a_list_is_not_a_locale_map() {
+    // Lists are accepted (PHP arrays), so the message names both shapes.
+    assert!(Translations::parse(&serde_json::json!(["Investing"])).is_ok());
+    let error = Translations::parse(&serde_json::json!("Investing")).unwrap_err();
+    assert!(
+        matches!(error, TranslatableError::NotALocaleMap { kind: "string" }),
+        "{error}"
+    );
+    assert_eq!(
+        error.to_string(),
+        "A locale map must be a JSON object or list; got [string]."
+    );
+}
