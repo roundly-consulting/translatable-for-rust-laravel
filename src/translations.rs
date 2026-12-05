@@ -1,6 +1,6 @@
 //! The column type: a locale map stored as a plain JSON object.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 use laravel::db;
@@ -14,8 +14,8 @@ use crate::{TranslatableError, guard, php, resolver};
 
 /// A locale map (`{"en": "Investing", "sk": "Investovanie"}`): the type of a translatable column.
 ///
-/// Back it with `table.jsonb(..)` (`Translations`) or `table.jsonb(..).nullable()`
-/// (`Option<Translations>`). The entries keep their order, like a PHP array, so the JSON written
+/// Back it with `table.json(..)` (`Translations`) or `table.json(..).nullable()`
+/// (`Option<Translations>`); PostgreSQL may use `table.jsonb(..)`, as the PHP twin's macro does. The entries keep their order, like a PHP array, so the JSON written
 /// is byte for byte what the PHP twin writes: blank values dropped, `{}` when empty, unicode and
 /// slashes unescaped.
 ///
@@ -23,15 +23,23 @@ use crate::{TranslatableError, guard, php, resolver};
 /// under a locale are skipped, numbers read as PHP prints them (`5`, `1.5`, `1.0E+20`), a later
 /// duplicate key wins, and a stored value that isn't a JSON object reads as empty. Equality
 /// ignores the order of the entries.
+///
+/// Like the PHP array it mirrors, it is hash-indexed: building, reading and deserializing a map of
+/// `n` locales is linear in `n`, so a large untrusted map can't cost quadratic time.
 #[derive(Clone, Default, db::Json)]
 pub struct Translations {
     entries: Vec<(String, String)>,
+    /// The position of each locale in `entries`.
+    index: HashMap<String, usize>,
 }
 
 impl Translations {
     /// An empty map.
-    pub const fn new() -> Self {
-        Self { entries: Vec::new() }
+    pub fn new() -> Self {
+        Self {
+            entries: Vec::new(),
+            index: HashMap::new(),
+        }
     }
 
     /// A map from `(locale, value)` pairs, in order. A blank value is left out, and a later pair
@@ -119,10 +127,8 @@ impl Translations {
 
     /// The value for `locale`, exactly (no fallback).
     pub fn get(&self, locale: &str) -> Option<&str> {
-        self.entries
-            .iter()
-            .find(|(candidate, _)| candidate == locale)
-            .map(|(_, value)| value.as_str())
+        let position = *self.index.get(locale)?;
+        self.entries.get(position).map(|(_, value)| value.as_str())
     }
 
     /// Whether the map has a value for `locale`.
@@ -172,8 +178,12 @@ impl Translations {
 
     /// Removes `locale`, returning its value.
     pub fn remove(&mut self, locale: &str) -> Option<String> {
-        let position = self.entries.iter().position(|(candidate, _)| candidate == locale)?;
-        Some(self.entries.remove(position).1)
+        let position = self.index.remove(locale)?;
+        let (_, value) = self.entries.remove(position);
+        for later in self.index.values_mut().filter(|later| **later > position) {
+            *later -= 1;
+        }
+        Some(value)
     }
 
     /// The map as a sorted `BTreeMap`.
@@ -186,10 +196,16 @@ impl Translations {
         if value.is_empty() {
             return;
         }
-        match self.entries.iter_mut().find(|(candidate, _)| candidate == locale) {
-            Some(entry) => entry.1 = value,
-            None => self.entries.push((locale.to_owned(), value)),
+        if let Some(entry) = self
+            .index
+            .get(locale)
+            .and_then(|position| self.entries.get_mut(*position))
+        {
+            entry.1 = value;
+            return;
         }
+        self.index.insert(locale.to_owned(), self.entries.len());
+        self.entries.push((locale.to_owned(), value));
     }
 
     fn put_readable(&mut self, locale: &str, value: &Value) {

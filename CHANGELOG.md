@@ -6,6 +6,15 @@ All notable changes to `translatable-for-rust-laravel` are documented in this fi
 
 ## Unreleased
 
+### Fixed
+
+- `Translations` is hash-indexed, so `parse`, `read`, `read_json` and deserializing are linear in the number of
+  locales instead of quadratic. `Translations::new()` is no longer `const` (breaking).
+- `using_locale` reaches the model's async readers: `translation`, `translated_or_null` and
+  `has_translation(.., None)` take the locale when called, not when polled.
+- The `TranslationChanges` and `Translations` doc comments match the code (`apply_translations` saves; `json`
+  columns, `jsonb` optional on PostgreSQL).
+
 ### Added
 
 - `Translations`, the locale-map column type: PHP's stored JSON byte for byte, lenient reads of

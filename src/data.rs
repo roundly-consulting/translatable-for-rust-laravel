@@ -8,8 +8,9 @@ pub type LocaleChanges = Vec<(String, Option<String>)>;
 /// A set of translation changes for
 /// [`HasTranslations::apply_translations`](crate::HasTranslations::apply_translations):
 /// `field => locale => value`. Each supplied locale is set (`None` or `""` removes it) and the
-/// model's other locales are kept, in memory; persisting the columns is the caller's `update!`,
-/// so two requests that loaded the same row are last-write-wins.
+/// model's other locales are kept; `apply_translations` saves the changed columns in one update.
+/// The update writes whole columns, so two requests that loaded the same row are
+/// last-write-wins.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TranslationChanges {
     /// `(field, [(locale, value)])`, in order.

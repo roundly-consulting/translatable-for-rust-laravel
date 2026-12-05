@@ -135,9 +135,10 @@ pub trait HasTranslations: Model {
         column: impl IntoTranslatableColumn<Self>,
     ) -> impl Future<Output = Result<Option<String>, TranslatableError>> + Send {
         let column = column.into_translatable_column();
+        // Taken now, not when polled: `using_locale` scopes only the synchronous call.
+        let locale = locale::current();
         async move {
             let api = crate::translatable().await?;
-            let locale = api.current_locale();
             get::<Self>(&*api, self, &column, &locale, true)
         }
     }
@@ -164,9 +165,9 @@ pub trait HasTranslations: Model {
         column: impl IntoTranslatableColumn<Self>,
     ) -> impl Future<Output = Result<Option<String>, TranslatableError>> + Send {
         let column = column.into_translatable_column();
+        let locale = locale::current();
         async move {
             let api = crate::translatable().await?;
-            let locale = api.current_locale();
             get::<Self>(&*api, self, &column, &locale, false)
         }
     }
@@ -178,13 +179,9 @@ pub trait HasTranslations: Model {
         locale: Option<&str>,
     ) -> impl Future<Output = Result<bool, TranslatableError>> + Send {
         let column = column.into_translatable_column();
-        let locale = locale.map(str::to_owned);
+        let locale = locale.map_or_else(locale::current, str::to_owned);
         async move {
             listed::<Self>(&column)?;
-            let locale = match locale {
-                Some(locale) => locale,
-                None => crate::translatable().await?.current_locale(),
-            };
             Ok(column.get(self).contains(&locale))
         }
     }

@@ -67,6 +67,33 @@ async fn reads_go_through_the_fallback_chain(app: Application) -> laravel::Resul
     Ok(())
 }
 
+/// `using_locale` reaches the model's async readers: they take the locale when called, not when
+/// polled after the scope has ended (PHP `usingLocale('sk', fn () => $topic->name)`).
+#[laravel::test(app = create)]
+async fn using_locale_reaches_the_model_readers(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let topic = create!(Topic {
+        name: map([("en", "Investing"), ("sk", "Investovanie")]),
+        description: Some(map([("en", "A guide")])),
+        ..
+    })
+    .await?;
+    let api = translatable_for_rust_laravel::translatable().await?;
+
+    let name = api.using_locale("sk", || topic.translation(Topic::name)).await?;
+    assert_eq!(name.as_deref(), Some("Investovanie"));
+    let exact = api
+        .using_locale("sk", || topic.translated_or_null(Topic::description))
+        .await?;
+    assert_eq!(exact, None);
+    let has = api
+        .using_locale("de", || topic.has_translation(Topic::description, None))
+        .await?;
+    assert!(!has);
+    assert!(topic.has_translation(Topic::description, None).await?);
+    Ok(())
+}
+
 #[laravel::test(app = create)]
 async fn writes_save_the_changed_columns(app: Application) -> laravel::Result<()> {
     let _ = &app;
