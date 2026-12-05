@@ -48,10 +48,14 @@ pub use column::{IntoTranslatableColumn, TranslatableColumn};
 pub use config::{FallbackLocale, TranslatableConfig};
 pub use contract::{Resolve, TranslatableApi};
 pub use enums::FallbackMode;
+/// Re-exported for the enums' `label()` and `options()`, so hosts need no enums line.
+pub use enums_for_rust_laravel::Helpers;
 pub use error::TranslatableError;
 pub use events::{TranslationsChanged, observe};
 pub use locales::{ConfigSupportedLocales, SupportedLocales, TranslatableSlugLocales};
 pub use manager::TranslatableManager;
+/// Re-exported: the current locale (`locale::set("sk")`), so hosts need no toolkit line.
+pub use package_toolkit_for_rust_laravel::locale;
 pub use provider::TranslatableServiceProvider;
 pub use rules::FilledTranslations;
 pub use status::TranslationStatus;
@@ -66,7 +70,9 @@ pub const NAMESPACE: &str = "translatable";
 ///
 /// # Errors
 ///
-/// A framework error when the provider isn't registered.
+/// The toolkit's [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication)
+/// outside a running application (never a panic), or a framework error when the provider
+/// isn't registered.
 pub async fn translatable() -> laravel::Result<Inject<dyn TranslatableApi>> {
-    laravel::resolve::<dyn TranslatableApi>().await
+    package_toolkit_for_rust_laravel::app::resolve::<dyn TranslatableApi>().await
 }
