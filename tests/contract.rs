@@ -269,8 +269,9 @@ async fn status_excludes_and_completeness_follow_the_model(app: Application) -> 
 
 #[test]
 fn a_value_that_is_neither_an_object_nor_a_list_is_not_a_locale_map() {
-    // Lists are accepted (PHP arrays), so the message names both shapes.
-    assert!(Translations::parse(&serde_json::json!(["Investing"])).is_ok());
+    // A list is a PHP array too: an empty one is an empty map, so the message names both shapes
+    // (a list's keys `0`, `1`, … are no locales, so entries in it are refused).
+    assert!(Translations::parse(&serde_json::json!([])).is_ok());
     let error = Translations::parse(&serde_json::json!("Investing")).unwrap_err();
     assert!(
         matches!(error, TranslatableError::NotALocaleMap { kind: "string" }),
