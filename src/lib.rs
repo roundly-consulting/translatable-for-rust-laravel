@@ -56,6 +56,8 @@ pub use locales::{ConfigSupportedLocales, SupportedLocales, TranslatableSlugLoca
 pub use manager::TranslatableManager;
 /// Re-exported: the current locale (`locale::set("sk")`), so hosts need no toolkit line.
 pub use package_toolkit_for_rust_laravel::locale;
+/// Re-exported: [`TranslationsChanged`] names its model by a `ModelRef`, so hosts need no toolkit line.
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 pub use provider::TranslatableServiceProvider;
 pub use rules::FilledTranslations;
 pub use status::TranslationStatus;

@@ -22,7 +22,7 @@ async fn it_fires_on_create_with_the_filled_columns(app: Application) -> laravel
         event.changed_attributes == ["name", "slug"] && event.model.id == topic.id.into()
     });
     let payload = serde_json::to_value(TranslationsChanged {
-        model: package_toolkit_for_rust_laravel::reference::ModelRef::new("topic", 1),
+        model: translatable_for_rust_laravel::ModelRef::new("topic", 1),
         changed_attributes: vec!["name".to_owned()],
     })?;
     testing_for_rust_laravel::json::assert_no_class_names(&payload);

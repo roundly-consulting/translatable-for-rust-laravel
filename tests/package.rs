@@ -28,7 +28,7 @@ fn nothing_serialized_carries_a_type_name() {
     use translatable_for_rust_laravel::{TranslationStatus, TranslationsChanged};
 
     let event = TranslationsChanged {
-        model: package_toolkit_for_rust_laravel::reference::ModelRef::new("topic", 7),
+        model: translatable_for_rust_laravel::ModelRef::new("topic", 7),
         changed_attributes: vec!["name".to_owned()],
     };
     let status = TranslationStatus::new([("name", vec!["sk".to_owned()])]);
