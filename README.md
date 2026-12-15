@@ -43,7 +43,9 @@ standalone builds, tests and docs.rs only. Register `SluggableServiceProvider`, 
 ## Usage
 
 ```rust
-use translatable_for_rust_laravel::{HasTranslations, TranslatableColumn, Translations, translatable};
+use laravel::model::{create, model};
+use serde_json::json;
+use translatable_for_rust_laravel::{HasTranslations, TranslatableColumn, Translations, locale, translatable};
 
 #[model(table = "topics")]
 pub struct Topic {
@@ -58,23 +60,26 @@ impl HasTranslations for Topic {
     }
 }
 
-// Untrusted request input: only supported locales and non-blank strings survive.
-let input = json!({"en": "Investing", "sk": "Investovanie", "xx": "dropped"});
-let name = translatable().await?.from_input(&input);
-let mut topic = create!(Topic { name, .. }).await?;
+async fn example() -> laravel::Result<Option<Topic>> {
+    // Untrusted request input: only supported locales and non-blank strings survive.
+    let input = json!({"en": "Investing", "sk": "Investovanie", "xx": "dropped"});
+    let name = translatable().await?.from_input(&input);
+    let mut topic = create!(Topic { name, .. }).await?;
 
-locale::set("sk");
-topic.translation(Topic::name).await?;                // Some("Investovanie")
-topic.translation_in(Topic::name, "de", true).await?; // Some("Investing"), the fallback
+    locale::set("sk");
+    topic.translation(Topic::name).await?; // Some("Investovanie")
+    topic.translation_in(Topic::name, "de", true).await?; // Some("Investing"), the fallback
 
-topic.set_translation(Topic::description, "en", Some("A guide")).await?; // saved
-topic.missing_locales(Topic::description).await?;     // ["sk"]
-topic.translation_completeness().await?;              // 0.75
+    topic.set_translation(Topic::description, "en", Some("A guide")).await?; // saved
+    topic.missing_locales(Topic::description).await?; // ["sk"]
+    topic.translation_completeness().await?; // 0.75
 
-let found = Topic::query()
-    .filter(Topic::where_locale(Topic::name, "Investovanie", Some("sk"))?)
-    .first()
-    .await?;
+    let found = Topic::query()
+        .filter(Topic::where_locale(Topic::name, "Investovanie", Some("sk"))?)
+        .first()
+        .await?;
+    Ok(found)
+}
 ```
 
 <!-- roundly-docs:start -->
