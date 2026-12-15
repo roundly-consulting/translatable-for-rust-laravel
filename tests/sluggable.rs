@@ -10,7 +10,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use package_toolkit_for_rust_laravel::locale;
 use sluggable_for_rust_laravel::{ModelSlugs, SlugLocales, Sluggable};
-use translatable_for_rust_laravel::{HasTranslations, SupportedLocales};
+use translatable_for_rust_laravel::{HasTranslations, SupportedLocales, Translations};
 
 struct Three;
 
@@ -124,5 +124,58 @@ async fn no_fallback_locale_is_no_slug_fallback(app: Application) -> laravel::Re
         topic.translation_in(Topic::name, "en", true).await?.as_deref(),
         Some("Dane")
     );
+    Ok(())
+}
+
+fn strict_current() -> Application {
+    configure()
+        .with_envs([
+            ("TRANSLATABLE_STRICT_LOCALES", "true"),
+            ("SLUGGABLE_TARGET_LOCALES", "current"),
+        ])
+        .create()
+}
+
+fn strict_source() -> Application {
+    configure()
+        .with_envs([("TRANSLATABLE_STRICT_LOCALES", "true")])
+        .create()
+}
+
+#[laravel::test(app = strict_current)]
+async fn strict_locales_refuse_a_slug_in_an_unsupported_locale(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    locale::set("de");
+    let refused = create!(Topic {
+        name: map([("en", "Investing")]),
+        ..
+    })
+    .await;
+    let error = refused.unwrap_err().to_string();
+    assert!(error.contains("locale [de] is not supported"), "{error}");
+    assert_eq!(Topic::query().count().await?, 0);
+
+    locale::set("sk");
+    let topic = create!(Topic {
+        name: map([("sk", "Investovanie")]),
+        ..
+    })
+    .await?;
+    assert_eq!(topic.slug, Some(map([("sk", "investovanie")])));
+    Ok(())
+}
+
+#[laravel::test(app = strict_source)]
+async fn strict_locales_refuse_a_source_fallback_to_an_unsupported_locale(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    locale::set("de");
+    let refused = create!(Topic {
+        name: Translations::new(),
+        code: Some("x".to_owned()),
+        ..
+    })
+    .await;
+    let error = refused.unwrap_err().to_string();
+    assert!(error.contains("locale [de] is not supported"), "{error}");
     Ok(())
 }

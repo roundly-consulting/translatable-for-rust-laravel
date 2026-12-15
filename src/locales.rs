@@ -40,8 +40,9 @@ impl SupportedLocales for ConfigSupportedLocales {
 
 /// Hands sluggable this crate's locales, so slugs and translations share one source of truth:
 /// the supported locales, the fallback locale and the current locale, all from the
-/// [`TranslatableApi`] (a host's own included). Only well-formed locales cross over, and no
-/// fallback locale is sluggable's "no fallback".
+/// [`TranslatableApi`] (a host's own included). Only well-formed locales cross over, no
+/// fallback locale is sluggable's "no fallback", and under `strict_locales` a slug is written only
+/// in a supported locale.
 pub struct TranslatableSlugLocales {
     api: Arc<dyn TranslatableApi>,
 }
@@ -68,5 +69,11 @@ impl SlugLocales for TranslatableSlugLocales {
 
     fn current(&self) -> String {
         self.api.current_locale()
+    }
+
+    /// Under `strict_locales`, only a supported locale, as a translatable write (the PHP twin's
+    /// `setLocaleMap` throws): a slug in another current locale fails instead of landing.
+    fn accepts(&self, locale: &str) -> bool {
+        !self.api.strict_locales() || self.api.is_supported(locale)
     }
 }
