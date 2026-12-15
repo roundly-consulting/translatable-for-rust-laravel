@@ -279,3 +279,27 @@ async fn legacy_rows_read_leniently(app: Application) -> laravel::Result<()> {
     assert_eq!(names[3], vec![pair("0", "a"), pair("2", "b")]);
     Ok(())
 }
+
+#[test]
+fn translation_changes_read_and_write_field_locale_value_objects() {
+    let body = r#"{"fields":{"name":{"sk":"Investovanie","en":null},"description":{"de":""}}}"#;
+    let changes: TranslationChanges = serde_json::from_str(body).unwrap();
+    assert_eq!(
+        changes,
+        TranslationChanges::new()
+            .field("name", [("sk", Some("Investovanie".to_owned())), ("en", None)])
+            .field("description", [("de", Some(String::new()))])
+    );
+    // Written back in the same shape and order.
+    assert_eq!(serde_json::to_string(&changes).unwrap(), body);
+    // The list form reads too.
+    let listed: TranslationChanges = serde_json::from_value(
+        json!({"fields": [["name", [["sk", "Investovanie"], ["en", null]]], ["description", [["de", ""]]]]}),
+    )
+    .unwrap();
+    assert_eq!(listed, changes);
+    // Anything else is refused.
+    assert!(serde_json::from_value::<TranslationChanges>(json!({"fields": {"name": "x"}})).is_err());
+    assert!(serde_json::from_value::<TranslationChanges>(json!({"fields": {"name": {"en": 5}}})).is_err());
+    assert!(serde_json::from_value::<TranslationChanges>(json!({"fields": 5})).is_err());
+}
