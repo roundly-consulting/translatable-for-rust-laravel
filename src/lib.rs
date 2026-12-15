@@ -3,7 +3,7 @@
 //! `translatable-for-laravel` reads and writes.
 //!
 //! - [`Translations`] is the column type: an ordered locale map that reads legacy values the way
-//!   PHP does and writes PHP's exact JSON.
+//!   PHP does and writes the JSON PHP writes.
 //! - A fallback chain ([`FallbackMode`]): the requested locale, then the fallback locale, then the
 //!   first available value, so content never renders blank.
 //! - Locale-key validation, strict supported locales, translation status (missing locales,

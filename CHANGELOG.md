@@ -14,10 +14,20 @@ All notable changes to `translatable-for-rust-laravel` are documented in this fi
   `has_translation(.., None)` take the locale when called, not when polled.
 - The `TranslationChanges` and `Translations` doc comments match the code (`apply_translations` saves; `json`
   columns, `jsonb` optional on PostgreSQL).
+- A host `TranslatableApi` that overrides `current_locale()` was ignored by `translation`,
+  `translated_or_null` and `has_translation(.., None)`, which read the toolkit locale. They use the API's
+  current locale now (a surrounding `using_locale` still wins); the sync query conditions document that `None`
+  is the toolkit locale.
+- Under `strict_locales`, sluggable stored a slug in an unsupported current locale (`{"de": ..}`) where the PHP
+  twin throws. The write now fails with sluggable's `UnsupportedLocale`.
+- `TranslationChanges` read and wrote only a list of pairs; its JSON is now the documented
+  `{"fields": {"name": {"en": "x"}}}` object, in order (the list form still reads).
+- The README example didn't compile (missing imports, statements outside a function). It is now the tested
+  code, line for line.
 
 ### Added
 
-- `Translations`, the locale-map column type: PHP's stored JSON byte for byte, lenient reads of
+- `Translations`, the locale-map column type: PHP's stored JSON (U+2028/U+2029 aside), lenient reads of
   legacy rows, strict `parse` for untrusted maps, and sluggable's `LocaleMapValue` seam.
 - The fallback chain (`none` / `fallback` / `any`) with the PHP twin's ordering, the
   `TRANSLATABLE_*` settings and boot checks for malformed locales.

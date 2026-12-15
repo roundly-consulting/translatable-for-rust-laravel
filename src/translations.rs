@@ -16,8 +16,9 @@ use crate::{TranslatableError, guard, php, resolver};
 ///
 /// Back it with `table.json(..)` (`Translations`) or `table.json(..).nullable()`
 /// (`Option<Translations>`); PostgreSQL may use `table.jsonb(..)`, as the PHP twin's macro does. The entries keep their order, like a PHP array, so the JSON written
-/// is byte for byte what the PHP twin writes: blank values dropped, `{}` when empty, unicode and
-/// slashes unescaped.
+/// is what the PHP twin writes: blank values dropped, `{}` when empty, unicode and slashes
+/// unescaped. The one byte difference is U+2028/U+2029, which PHP writes escaped (`\u2028`) and
+/// this crate writes raw: the same JSON content, read back alike by both.
 ///
 /// Reading is lenient, like the PHP twin's: `null`, `""`, booleans, arrays and objects stored
 /// under a locale are skipped, numbers read as PHP prints them (`5`, `1.5`, `1.0E+20`), a later
