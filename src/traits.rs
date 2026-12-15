@@ -90,6 +90,10 @@ pub trait HasTranslations: Model {
     /// the PHP twin's `whereLocale` scope. A request-supplied locale is safe to pass: it is
     /// checked before it reaches the JSON path.
     ///
+    /// The conditions are synchronous, so the default is the toolkit's current locale
+    /// (`locale::current()`), not [`TranslatableApi::current_locale`]. A host whose own API
+    /// overrides the current locale passes `Some(&translatable().await?.current_locale())`.
+    ///
     /// # Errors
     ///
     /// [`TranslatableError::NotATranslatableAttribute`] or [`TranslatableError::InvalidLocale`].
@@ -102,7 +106,8 @@ pub trait HasTranslations: Model {
         Ok(column.path(&locale).eq(value.to_owned()))
     }
 
-    /// Rows with a non-blank value for `locale` (default: the current locale).
+    /// Rows with a non-blank value for `locale` (default: the toolkit's current locale, as in
+    /// [`where_locale`](HasTranslations::where_locale)).
     ///
     /// # Errors
     ///
@@ -115,7 +120,8 @@ pub trait HasTranslations: Model {
         Ok(column.path(&locale).is_not_null() & column.path(&locale).ne(String::new()))
     }
 
-    /// Rows missing `locale` (default: the current locale), such as an auto-fill queue.
+    /// Rows missing `locale` (default: the toolkit's current locale, as in
+    /// [`where_locale`](HasTranslations::where_locale)), such as an auto-fill queue.
     ///
     /// # Errors
     ///
@@ -129,16 +135,18 @@ pub trait HasTranslations: Model {
     }
 
     /// `column` in the current locale through the fallback chain (the PHP twin's
-    /// `$model->name`).
+    /// `$model->name`). The current locale is the one a surrounding `using_locale` runs with,
+    /// else [`TranslatableApi::current_locale`].
     fn translation(
         &self,
         column: impl IntoTranslatableColumn<Self>,
     ) -> impl Future<Output = Result<Option<String>, TranslatableError>> + Send {
         let column = column.into_translatable_column();
         // Taken now, not when polled: `using_locale` scopes only the synchronous call.
-        let locale = locale::current();
+        let scoped = locale::scoped();
         async move {
             let api = crate::translatable().await?;
+            let locale = scoped.unwrap_or_else(|| api.current_locale());
             get::<Self>(&*api, self, &column, &locale, true)
         }
     }
@@ -159,29 +167,36 @@ pub trait HasTranslations: Model {
         }
     }
 
-    /// `column` in the current locale exactly, without fallback (`translatedOrNull()`).
+    /// `column` in the current locale exactly, without fallback (`translatedOrNull()`); the
+    /// current locale as in [`translation`](HasTranslations::translation).
     fn translated_or_null(
         &self,
         column: impl IntoTranslatableColumn<Self>,
     ) -> impl Future<Output = Result<Option<String>, TranslatableError>> + Send {
         let column = column.into_translatable_column();
-        let locale = locale::current();
+        let scoped = locale::scoped();
         async move {
             let api = crate::translatable().await?;
+            let locale = scoped.unwrap_or_else(|| api.current_locale());
             get::<Self>(&*api, self, &column, &locale, false)
         }
     }
 
-    /// Whether `column` has a value for `locale` (default: the current locale).
+    /// Whether `column` has a value for `locale` (default: the current locale, as in
+    /// [`translation`](HasTranslations::translation)).
     fn has_translation(
         &self,
         column: impl IntoTranslatableColumn<Self>,
         locale: Option<&str>,
     ) -> impl Future<Output = Result<bool, TranslatableError>> + Send {
         let column = column.into_translatable_column();
-        let locale = locale.map_or_else(locale::current, str::to_owned);
+        let locale = locale.map(str::to_owned).or_else(locale::scoped);
         async move {
             listed::<Self>(&column)?;
+            let locale = match locale {
+                Some(locale) => locale,
+                None => crate::translatable().await?.current_locale(),
+            };
             Ok(column.get(self).contains(&locale))
         }
     }

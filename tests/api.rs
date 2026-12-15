@@ -308,3 +308,51 @@ async fn a_host_api_replaces_the_whole_surface(app: Application) -> laravel::Res
     );
     Ok(())
 }
+
+/// A host API whose current locale is its own (`sk`), not the toolkit's.
+struct SlovakFirst;
+
+impl TranslatableApi for SlovakFirst {
+    fn supported(&self) -> Vec<String> {
+        vec!["en".to_owned(), "sk".to_owned()]
+    }
+    fn fallback_mode(&self) -> FallbackMode {
+        FallbackMode::None
+    }
+    fn fallback_locale(&self) -> Option<String> {
+        None
+    }
+    fn strict_locales(&self) -> bool {
+        false
+    }
+    fn current_locale(&self) -> String {
+        "sk".to_owned()
+    }
+}
+
+#[laravel::test(app = create)]
+async fn models_read_the_current_locale_of_a_host_api(app: Application) -> laravel::Result<()> {
+    app.swap_as(Arc::new(SlovakFirst) as Arc<dyn TranslatableApi>);
+    let topic = create!(Topic {
+        name: map([("en", "Investing"), ("sk", "Investovanie")]),
+        ..
+    })
+    .await?;
+    let api = translatable().await?;
+    assert_eq!(api.translate(&topic.name).as_deref(), Some("Investovanie"));
+    assert_eq!(topic.translation(Topic::name).await?.as_deref(), Some("Investovanie"));
+    assert_eq!(
+        topic.translated_or_null(Topic::name).await?.as_deref(),
+        Some("Investovanie")
+    );
+    let only_english = create!(Topic {
+        name: map([("en", "Saving")]),
+        ..
+    })
+    .await?;
+    assert!(!only_english.has_translation(Topic::name, None).await?);
+    // An explicit `using_locale` still wins over the host's locale.
+    let english = api.using_locale("en", || topic.translation(Topic::name));
+    assert_eq!(english.await?.as_deref(), Some("Investing"));
+    Ok(())
+}
