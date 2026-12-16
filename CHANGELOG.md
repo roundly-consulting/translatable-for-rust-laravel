@@ -6,6 +6,11 @@ All notable changes to `translatable-for-rust-laravel` are documented in this fi
 
 ## Unreleased
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`). sluggable-for-rust-laravel's `Sluggable` now requires the
+  toolkit's `SoftDeletable`: a model with a translatable slug adds `impl SoftDeletable for Topic {}`.
+
 ### Fixed
 
 - `Translations` is hash-indexed, so `parse`, `read`, `read_json` and deserializing are linear in the number of

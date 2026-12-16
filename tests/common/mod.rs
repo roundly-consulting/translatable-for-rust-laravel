@@ -34,6 +34,8 @@ impl HasTranslations for Topic {
     }
 }
 
+impl sluggable_for_rust_laravel::SoftDeletable for Topic {}
+
 impl Sluggable for Topic {
     fn slug_options() -> SlugOptions<Self> {
         SlugOptions::new([SlugDefinition::new(Topic::slug).from(Topic::name)])
