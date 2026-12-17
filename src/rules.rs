@@ -36,9 +36,9 @@ impl ValidationRule for FilledTranslations {
 /// Whether `value` is an object or a list with a non-empty string in it.
 fn is_filled(value: &InputValue) -> bool {
     let filled = |value: &InputValue| value.as_str().is_some_and(|text| !text.is_empty());
-    match value {
-        InputValue::Object(object) => object.values().any(filled),
-        InputValue::Array(list) => list.iter().any(filled),
-        _ => false,
+    if let Some(object) = value.as_object() {
+        object.values().any(filled)
+    } else {
+        value.as_array().is_some_and(|list| list.iter().any(filled))
     }
 }
